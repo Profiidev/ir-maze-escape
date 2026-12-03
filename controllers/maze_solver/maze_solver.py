@@ -43,7 +43,10 @@ k_y   = 0.2
 k_psi = 0.8
 
 const_rad90 = math.pi / 2
-yaw_ref = -math.pi / 2
+#yaw_ref = -math.pi / 2
+yaw_ref = imu.getRollPitchYaw()[2]
+
+max_vel = 6.28
 
 dist_threshold = 0.15
 
@@ -59,6 +62,7 @@ time_rot = 0
 
 turn = False
 middle_start = 0.2
+right_no_forward = 0
 
 while robot.step(timestep) != -1:
     # Read distance and IMU sensors
@@ -68,10 +72,11 @@ while robot.step(timestep) != -1:
     dist_left = distance3.getValue()
 
     middle = (dist_left + dist_right) / 2.0
-    print(middle, dist_left, dist_right)
+    #print(middle, dist_left, dist_right)
     # print(psi, dist_forward)
 
-    if(middle - dist_threshold > middle_start and dist_forward <= middle_start):
+    #if(middle - dist_threshold > middle_start and dist_forward <= middle_start):
+    if(dist_forward <= middle_start):
         if(not turn):
             print(middle_start, middle, middle+dist_threshold)
             print("dist_right: " + str(dist_right))
@@ -79,15 +84,35 @@ while robot.step(timestep) != -1:
             print("dist_forward: " + str(dist_forward))
             
             
-            if dist_right > dist_left:
+            #if dist_right > dist_left:
+            if dist_right > middle_start + dist_threshold:
                 yaw_ref -= const_rad90
                 print("Change yaw ref right")
-            else:
+            elif dist_left > middle_start + dist_threshold:
                 yaw_ref += const_rad90
                 print("Change yaw ref left")
+            else:
+                yaw_ref += 2*const_rad90
+                print("turn")
 
             turn = True
             time_rot = t
+          
+
+    elif(dist_right > middle_start + dist_threshold and right_no_forward==0):
+        right_no_forward = dist_forward
+        print(dist_forward)
+
+        
+    if(right_no_forward - dist_forward > middle_start and not turn):
+        yaw_ref -= const_rad90
+        turn = True
+        print("right_no_forward")
+        right_no_forward = 0
+        
+    #elif(dist_forward <= middle_start):
+    #    yaw_ref -= 2*const_rad90
+    #    turn = True
 
     # else:
         # rotation_required = False
@@ -95,18 +120,24 @@ while robot.step(timestep) != -1:
     #     rotation_required = False
     #     time_rot = 0
     
-    d_y = (dist_right - dist_left) / 2.0
-
+    #d_y = (dist_right - dist_left) / 2.0
+    if dist_right < dist_left:
+        d_y = dist_right - middle_start
+    else:
+        d_y = middle_start - dist_left
+    #print(d_y)
     #print(psi, yaw_ref)
 
-    d_psi = psi - yaw_ref
+    #d_psi = psi - yaw_ref
+    # Angle normalization so it actually acts like a proper rotation (from -pi to pi) else angle error explodes!  
+    d_psi = (psi - yaw_ref + math.pi) % (2 * math.pi) - math.pi
     # Controller formulation 
-    w = -k_y * d_y - k_psi * d_psi
+    #w = -k_y * d_y - k_psi * d_psi
 
-    #if turn:
-    #    w = -k_psi * d_psi
-    #else:
-    #    w = -k_y * d_y - k_psi * d_psi
+    if turn:
+        w = -k_psi * d_psi
+    else:
+        w = -k_y * d_y - k_psi * d_psi
 
     left_speed = 0
     right_speed = 0
@@ -115,7 +146,7 @@ while robot.step(timestep) != -1:
         #print("Turn movement: " + str(d_psi))
         left_speed = -1/2 * w * beam / radius
         right_speed = 1/2 * w * beam / radius
-    elif(abs(d_psi) < 0.4 and turn):
+    elif(abs(d_psi) < 0.04 and turn):
         turn = False
     else:
         # model equations for the speeds
@@ -124,6 +155,8 @@ while robot.step(timestep) != -1:
   
     # Send actuator commands as rotational speeds
     motor_left.setVelocity(left_speed)
+    #motor_left.setVelocity(min(max(left_speed, -max_vel), max_vel))
     motor_right.setVelocity(right_speed)
+    #motor_right.setVelocity(min(max(right_speed, -max_vel), max_vel))
     t+=1
     
