@@ -39,16 +39,20 @@ beam   = 0.026 * 2
 v = 0.05
 
 # YOUR CODE: Control tuning
-k_y   = 0.2
+k_y   = 0.8
 k_psi = 0.8
+k_psi_turn = 2.0
 
 const_rad90 = math.pi / 2
 #yaw_ref = -math.pi / 2
+robot.step(timestep)
+
 yaw_ref = imu.getRollPitchYaw()[2]
 
 max_vel = 6.28
 
 dist_threshold = 0.15
+yaw_tolerance = 0.02
 
 rotation_required = False
 # YOUR CODE: Define reference values for distance and yaw-angle
@@ -110,7 +114,7 @@ while robot.step(timestep) != -1:
         turn = True
         print("right_no_forward")
     
-    if(right_no_forward - dist_forward > middle_start + dist_threshold and delay_right):
+    if(dist_right < middle_start + dist_threshold and delay_right):
         delay_right = False
         right_no_forward = 0
     
@@ -124,12 +128,33 @@ while robot.step(timestep) != -1:
     #     rotation_required = False
     #     time_rot = 0
     
-    #d_y = (dist_right - dist_left) / 2.0
-    if dist_right < dist_left:
+    # improved center line holding, since at intersections it always became risky
+    
+    wall_threshold = middle_start + dist_threshold
+
+    right_wall = dist_right < wall_threshold
+    left_wall = dist_left < wall_threshold
+
+    if right_wall and left_wall:
+        d_y = (dist_right - dist_left) / 2.0
+
+    elif right_wall:
         d_y = dist_right - middle_start
-    else:
+
+    elif left_wall:
         d_y = middle_start - dist_left
-    #print(d_y)
+
+    else:
+        # when no walls
+        d_y = 0.0
+        
+        
+    #if dist_right < dist_left:
+    #    d_y = dist_right - middle_start
+    #else:
+    #    d_y = middle_start - dist_left
+        
+    #print(d_y, dist_right, dist_left)
     #print(psi, yaw_ref)
 
     #d_psi = psi - yaw_ref
@@ -138,31 +163,35 @@ while robot.step(timestep) != -1:
     # Controller formulation 
     #w = -k_y * d_y - k_psi * d_psi
 
-    if turn:
-        w = -k_psi * d_psi
-    else:
-        w = -k_y * d_y - k_psi * d_psi
 
     left_speed = 0
     right_speed = 0
 
-    if(abs(d_psi) > 0.04 and turn):
-        #print("Turn movement: " + str(d_psi))
-        left_speed = -1/2 * w * beam / radius
-        right_speed = 1/2 * w * beam / radius
-    elif(abs(d_psi) < 0.04 and turn):
-        turn = False
-        right_no_forward = dist_forward
-        delay_right = True
+    if turn:
+        if abs(d_psi) > yaw_tolerance:
+            w = -k_psi_turn * d_psi
+
+            left_speed = -0.5 * w * beam / radius
+            right_speed = 0.5 * w * beam / radius
+        else:
+            turn = False
+            right_no_forward = dist_forward
+            delay_right = True
+
+            left_speed = 0.0
+            right_speed = 0.0
+
     else:
-        # model equations for the speeds
-        left_speed = v/radius - 1/2 * w * beam / radius
-        right_speed = v/radius + 1/2 * w * beam / radius
+        w = -k_y * d_y - k_psi * d_psi
+
+        left_speed = v / radius - 0.5 * w * beam / radius
+        right_speed = v / radius + 0.5 * w * beam / radius
   
     # Send actuator commands as rotational speeds
-    motor_left.setVelocity(left_speed)
-    #motor_left.setVelocity(min(max(left_speed, -max_vel), max_vel))
-    motor_right.setVelocity(right_speed)
-    #motor_right.setVelocity(min(max(right_speed, -max_vel), max_vel))
+    #motor_left.setVelocity(left_speed)
+    # just to be sure clamp velocity xD
+    motor_left.setVelocity(min(max(left_speed, -max_vel), max_vel))
+    #motor_right.setVelocity(right_speed)
+    motor_right.setVelocity(min(max(right_speed, -max_vel), max_vel))
     t+=1
     
