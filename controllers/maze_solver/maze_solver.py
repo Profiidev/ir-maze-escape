@@ -51,7 +51,6 @@ yaw_ref = imu.getRollPitchYaw()[2]
 
 max_vel = 6.28
 
-dist_threshold = 0.20
 yaw_tolerance = 0.02
 
 rotation_required = False
@@ -66,7 +65,11 @@ rotation_required = False
 
 turn = False
 delay_right = False
-middle_start = 0.2
+#careful needs to be placed somewhere with left and right wall or set manually
+middle_start = (distance.getValue() + distance3.getValue()) / 2.0
+dist_threshold = middle_start * 1.5
+
+print(middle_start)
 right_no_forward = None
 
 while robot.step(timestep) != -1:
@@ -94,6 +97,7 @@ while robot.step(timestep) != -1:
             print("dist_left: " + str(dist_left))
             print("dist_forward: " + str(dist_forward))
             
+            right_no_forward = None
             
             if right_open:
                 yaw_ref -= const_rad90
@@ -108,7 +112,10 @@ while robot.step(timestep) != -1:
             turn = True
             #time_rot = t
             
-        if(right_open and not delay_right):
+        elif(right_open and not delay_right):
+            if right_no_forward is not None:
+                print(right_no_forward - dist_forward, dist_forward)
+                
             if right_no_forward is None:
                 print("right open")
                 right_no_forward = dist_forward
