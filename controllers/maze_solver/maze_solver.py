@@ -39,8 +39,8 @@ beam   = 0.026 * 2
 v = 0.05
 
 # YOUR CODE: Control tuning
-k_y   = 0.8
-k_psi = 0.8
+k_y = 2.0
+k_psi = 1.2
 k_psi_turn = 2.0
 
 const_rad90 = math.pi / 2
@@ -51,7 +51,7 @@ yaw_ref = imu.getRollPitchYaw()[2]
 
 max_vel = 6.28
 
-dist_threshold = 0.15
+dist_threshold = 0.20
 yaw_tolerance = 0.02
 
 rotation_required = False
@@ -61,13 +61,13 @@ rotation_required = False
 
 # Main loop:
 # - perform simulation steps until Webots is stopping the controller
-t = 0
-time_rot = 0
+#t = 0
+#time_rot = 0
 
 turn = False
 delay_right = False
 middle_start = 0.2
-right_no_forward = 0
+right_no_forward = None
 
 while robot.step(timestep) != -1:
     # Read distance and IMU sensors
@@ -81,19 +81,24 @@ while robot.step(timestep) != -1:
     # print(psi, dist_forward)
 
     #if(middle - dist_threshold > middle_start and dist_forward <= middle_start):
-    if(dist_forward <= middle_start):
-        if(not turn):
+    middle_threshold = middle_start + dist_threshold
+    forward_closed = dist_forward <= middle_start
+    right_open = dist_right > middle_threshold
+    left_open = dist_left > middle_threshold
+    
+    
+    if(not turn):
+        if(forward_closed):
             print(middle_start, middle, middle+dist_threshold)
             print("dist_right: " + str(dist_right))
             print("dist_left: " + str(dist_left))
             print("dist_forward: " + str(dist_forward))
             
             
-            #if dist_right > dist_left:
-            if dist_right > middle_start + dist_threshold:
+            if right_open:
                 yaw_ref -= const_rad90
                 print("Change yaw ref right")
-            elif dist_left > middle_start + dist_threshold:
+            elif left_open:
                 yaw_ref += const_rad90
                 print("Change yaw ref left")
             else:
@@ -101,22 +106,22 @@ while robot.step(timestep) != -1:
                 print("turn")
 
             turn = True
-            time_rot = t
-          
+            #time_rot = t
+            
+        if(right_open and not delay_right):
+            if right_no_forward is None:
+                print("right open")
+                right_no_forward = dist_forward
 
-    elif(dist_right > middle_start + dist_threshold and right_no_forward==0 and not delay_right):
-        right_no_forward = dist_forward
-        print(dist_forward)
+            elif right_no_forward - dist_forward > middle_start:
+                print("now turn")
+                yaw_ref -= const_rad90
+                turn = True
 
-        
-    if(right_no_forward - dist_forward > middle_start and not turn and right_no_forward != 0 and not delay_right):
-        yaw_ref -= const_rad90
-        turn = True
-        print("right_no_forward")
-    
-    if(dist_right < middle_start + dist_threshold and delay_right):
+    if(not right_open and delay_right):
+        print("finished")
         delay_right = False
-        right_no_forward = 0
+        right_no_forward = None
     
     #elif(dist_forward <= middle_start):
     #    yaw_ref -= 2*const_rad90
@@ -143,9 +148,7 @@ while robot.step(timestep) != -1:
 
     elif left_wall:
         d_y = middle_start - dist_left
-
     else:
-        # when no walls
         d_y = 0.0
         
         
@@ -193,5 +196,5 @@ while robot.step(timestep) != -1:
     motor_left.setVelocity(min(max(left_speed, -max_vel), max_vel))
     #motor_right.setVelocity(right_speed)
     motor_right.setVelocity(min(max(right_speed, -max_vel), max_vel))
-    t+=1
+    #t+=1
     
