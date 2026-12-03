@@ -61,6 +61,7 @@ t = 0
 time_rot = 0
 
 turn = False
+delay_right = False
 middle_start = 0.2
 right_no_forward = 0
 
@@ -99,17 +100,20 @@ while robot.step(timestep) != -1:
             time_rot = t
           
 
-    elif(dist_right > middle_start + dist_threshold and right_no_forward==0):
+    elif(dist_right > middle_start + dist_threshold and right_no_forward==0 and not delay_right):
         right_no_forward = dist_forward
         print(dist_forward)
 
         
-    if(right_no_forward - dist_forward > middle_start and not turn):
+    if(right_no_forward - dist_forward > middle_start and not turn and right_no_forward != 0 and not delay_right):
         yaw_ref -= const_rad90
         turn = True
         print("right_no_forward")
+    
+    if(right_no_forward - dist_forward > middle_start + dist_threshold and delay_right):
+        delay_right = False
         right_no_forward = 0
-        
+    
     #elif(dist_forward <= middle_start):
     #    yaw_ref -= 2*const_rad90
     #    turn = True
@@ -148,6 +152,8 @@ while robot.step(timestep) != -1:
         right_speed = 1/2 * w * beam / radius
     elif(abs(d_psi) < 0.04 and turn):
         turn = False
+        right_no_forward = dist_forward
+        delay_right = True
     else:
         # model equations for the speeds
         left_speed = v/radius - 1/2 * w * beam / radius
