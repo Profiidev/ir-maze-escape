@@ -18,7 +18,7 @@ from collections import Counter, deque
 from controller import Robot
 
 # Mechanical parameters (e-puck v2)
-radius = 0.0205  # m, wheel radius
+radius = 0.02  # m, wheel radius (measured in Webots: 0.02006)
 beam = 0.052  # m, axle length
 max_vel = 7.536  # rad/s wheel limit
 
@@ -26,8 +26,10 @@ max_vel = 7.536  # rad/s wheel limit
 CELL = 0.4  # m
 OPEN = 0.40  # m: all three rays longer than this = the neighbouring cell is free
 WALL = 0.25  # m: a side ray shorter than this sees the corridor wall next to the robot
+NARROW = 0.06  # m: both side rays shorter = a gap the robot would wedge in (library aisles are 0.1 m)
 FRONT_STOP = 0.12  # m: front ray at a cell centre facing a wall
-BEACON_PIXELS = 20  # seen from the portal room door: ~40
+BEACON_PIXELS = 20  # seen from the portal room door: ~44
+SYNC = (0.07, 0.26)  # m: a wall ahead / behind in this range bounds the cell, re-sync to it
 
 # Control tuning
 v = 0.14  # m/s cruise speed, leaves wheel headroom for steering
@@ -47,6 +49,7 @@ for dev in [compass, *encoders, *rays.values()]:
     dev.enable(timestep)
 for m in (motor_left, motor_right):
     m.setPosition(float("inf"))
+    m.setVelocity(0)  # velocity control starts at full speed otherwise
 
 DX = [(1, 0), (0, 1), (-1, 0), (0, -1)]  # 0=E, 1=N, 2=W, 3=S
 
@@ -116,16 +119,17 @@ def steer(h):
 def advance(h, ref, stop_ahead):
     """Drive from the cell centre at odometer reading ref to the next centre along h.
     stop_ahead(free) tells whether the robot will stop there, free = room beyond that centre; then it brakes.
-    Returns False (after backing out) when something blocks the way."""
+    Returns True on arrival, else (after backing out) "narrow" for a gap too tight to pass or False when blocked."""
     t0 = robot.getTime()
     while (left := ref + CELL - odometer()) > 0:
         front = ray(h, h)
-        if front < 0.065 or robot.getTime() - t0 > 4 * CELL / v + 4:
+        narrow = ray((h + 1) % 4, h, 0) < NARROW and ray((h + 3) % 4, h, 0) < NARROW
+        if narrow or front < 0.065 or robot.getTime() - t0 > 4 * CELL / v + 4:
             while odometer() > ref:
                 drive(-v / 2, steer(h))
                 tick()
             drive(0, 0)
-            return False
+            return "narrow" if narrow else False
         speed = v * min(1, 0.3 + left * 8) if stop_ahead(front - left) else v
         drive(speed, steer(h))
         tick()
@@ -139,7 +143,8 @@ def sees_portal(h):
     tick()
     img = camera.getImage()
     camera.disable()
-    n = sum(1 for i in range(0, len(img), 4) if img[i + 1] > 180 and img[i + 2] < 110 and img[i + 1] - img[i] > 60)
+    # BGRA; the lit beacon shows as about rgb(88, 211, 157)
+    n = sum(1 for i in range(0, len(img), 4) if img[i + 1] > 150 and img[i + 1] - img[i + 2] > 80 and img[i + 1] - img[i] > 30)
     return n >= BEACON_PIXELS
 
 
@@ -181,6 +186,15 @@ def route(c):
 
 plan = []
 while True:
+    if SYNC[0] < (f := ray(h, h, 0)) < SYNC[1]:  # wall ahead: re-sync along the corridor before probing the sides
+        drive(0, 0)
+        start = odometer()
+        while abs(err := f - FRONT_STOP) > 0.005 and abs(odometer() - start) < 0.15:
+            drive(math.copysign(max(0.02, min(v, 2 * abs(err))), err), 0)
+            tick()
+            f = ray(h, h, 0)
+        drive(0, 0)
+        ref = odometer()
     open_sides.setdefault(pos, set()).update(d for d in range(4) if ray(d, h) > OPEN)
     if sees_portal(h):
         while ray(h, h, 0) > 0.07:
@@ -200,19 +214,14 @@ while True:
         d = plan.pop(0)
     if d != h:
         drive(0, 0)
-        if FRONT_STOP - 0.05 < (f := ray(h, h, 0)) < FRONT_STOP + 0.08:  # wall ahead: re-sync along the corridor
-            ref = odometer()
-            while abs(err := f - FRONT_STOP) > 0.005 and abs(odometer() - ref) < 0.1:
-                drive(math.copysign(max(0.02, min(v, 2 * abs(err))), err), 0)
-                tick()
-                f = ray(h, h, 0)
-            drive(0, 0)
         turn_to(d)
         h, ref = d, odometer()
+        if SYNC[0] < (b := ray((h + 2) % 4, h, 0)) < SYNC[1]:  # wall behind: the robot is b - FRONT_STOP past the centre
+            ref -= b - FRONT_STOP
     nxt = step(pos, h)
     # stop at the next centre: no room beyond it, it leads into an explored cell, or the plan turns there
     stop_ahead = (lambda free: plan[0] != h) if plan else (lambda free: free < OPEN or step(nxt, h) in visited)
-    if advance(h, ref, stop_ahead):
+    if (moved := advance(h, ref, stop_ahead)) is True:
         open_sides[pos].add(h)
         open_sides.setdefault(nxt, set()).add((h + 2) % 4)
         pos, ref = nxt, ref + CELL
@@ -220,7 +229,7 @@ while True:
             print(f"explored {len(visited) + 1} cells in {robot.getTime():.0f} s")
         visited.add(pos)
     else:
-        fails[pos, h] += 1
+        fails[pos, h] += 3 if moved == "narrow" else 1
         if fails[pos, h] >= 3:
             blocked.add((pos, h))
         plan, ref = [], odometer()
