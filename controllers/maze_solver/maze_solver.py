@@ -1,207 +1,136 @@
-from controller import Robot
+"""Solve the maze from sensors only: range rays, wheel encoders, compass and camera.
+
+Depth-first exploration on the 0.4 m cell lattice (cells numbered relative to the start). Each cell's four
+sides are probed with three parallel range rays; the robot only drives into cells it has not visited and
+backtracks at dead ends. It stops when the camera sees the portal beacon while facing the stairs.
+"""
+
 import math
 
-# Create the Robot instance.
+from controller import Robot
+
+CELL = 0.4  # m, lattice pitch
+WHEEL = 0.0205  # m
+AXLE = 0.052  # m
+SPEED = 0.15  # m/s, e-puck v2 wheel limit is 7.536 rad/s = 0.154 m/s
+OPEN = 0.40  # m: all three rays longer than this = the next cell is free
+BEACON_PIXELS = 60
+
 robot = Robot()
-
-# Get the time step of the current world.
-timestep = int(robot.getBasicTimeStep())
-
-# Get joint motors
-motor_left  = robot.getDevice('left wheel motor')
-motor_right = robot.getDevice('right wheel motor')
-# Set positions to infinity for velocity control
-motor_left.setPosition(float('inf'))
-motor_right.setPosition(float('inf'))
-
-# Get sensors and enable readings
-# 1. Distance sensor
-distance = robot.getDevice('distance sensor')
-distance.enable(timestep)
-
-# 2. Distance sensor
-distance2 = robot.getDevice('distance sensor(1)')
-distance2.enable(timestep)
+dt = int(robot.getBasicTimeStep())
+compass = robot.getDevice("compass")
+camera = robot.getDevice("camera")
+encoders = [robot.getDevice(n) for n in ("left wheel sensor", "right wheel sensor")]
+motors = [robot.getDevice(n) for n in ("left wheel motor", "right wheel motor")]
+rays = {(k, j): robot.getDevice(f"d{k}_{j}") for k in range(4) for j in range(3)}
+for dev in [compass, *encoders, *rays.values()]:
+    dev.enable(dt)
+for m in motors:
+    m.setPosition(float("inf"))
 
 
-# 3. Distance sensor
-distance3 = robot.getDevice('distance sensor(2)')
-distance3.enable(timestep)
-
-# 2. IMU sensor
-imu = robot.getDevice('inertial unit')
-imu.enable(timestep)
-
-# Mechanical parameters
-radius = 0.02
-beam   = 0.026 * 2
-
-v = 0.05
-
-# YOUR CODE: Control tuning
-k_y = 2.0
-k_psi = 1.2
-k_psi_turn = 2.0
-
-const_rad90 = math.pi / 2
-#yaw_ref = -math.pi / 2
-robot.step(timestep)
-
-yaw_ref = imu.getRollPitchYaw()[2]
-
-max_vel = 6.28
-
-yaw_tolerance = 0.02
-
-rotation_required = False
-# YOUR CODE: Define reference values for distance and yaw-angle
-# k_ref_y =
-# k_ref_psi =
-
-# Main loop:
-# - perform simulation steps until Webots is stopping the controller
-#t = 0
-#time_rot = 0
-
-turn = False
-delay_right = False
-#careful needs to be placed somewhere with left and right wall or set manually
-middle_start = (distance.getValue() + distance3.getValue()) / 2.0
-dist_threshold = middle_start * 1.5
-
-print(middle_start)
-right_no_forward = None
-
-while robot.step(timestep) != -1:
-    # Read distance and IMU sensors
-    psi = imu.getRollPitchYaw()[2]
-    dist_forward = distance2.getValue()
-    dist_right = distance.getValue()
-    dist_left = distance3.getValue()
-
-    middle = (dist_left + dist_right) / 2.0
-    #print(middle, dist_left, dist_right)
-    # print(psi, dist_forward)
-
-    #if(middle - dist_threshold > middle_start and dist_forward <= middle_start):
-    middle_threshold = middle_start + dist_threshold
-    forward_closed = dist_forward <= middle_start
-    right_open = dist_right > middle_threshold
-    left_open = dist_left > middle_threshold
-    
-    
-    if(not turn):
-        if(forward_closed):
-            print(middle_start, middle, middle+dist_threshold)
-            print("dist_right: " + str(dist_right))
-            print("dist_left: " + str(dist_left))
-            print("dist_forward: " + str(dist_forward))
-            
-            right_no_forward = None
-            
-            if right_open:
-                yaw_ref -= const_rad90
-                print("Change yaw ref right")
-            elif left_open:
-                yaw_ref += const_rad90
-                print("Change yaw ref left")
-            else:
-                yaw_ref += 2*const_rad90
-                print("turn")
-
-            turn = True
-            #time_rot = t
-            
-        elif(right_open and not delay_right):
-            if right_no_forward is not None:
-                print(right_no_forward - dist_forward, dist_forward)
-                
-            if right_no_forward is None:
-                print("right open")
-                right_no_forward = dist_forward
-
-            elif right_no_forward - dist_forward > middle_start:
-                print("now turn")
-                yaw_ref -= const_rad90
-                turn = True
-
-    if(not right_open and delay_right):
-        print("finished")
-        delay_right = False
-        right_no_forward = None
-    
-    #elif(dist_forward <= middle_start):
-    #    yaw_ref -= 2*const_rad90
-    #    turn = True
-
-    # else:
-        # rotation_required = False
-    # elif(t-time_rot > 5):
-    #     rotation_required = False
-    #     time_rot = 0
-    
-    # improved center line holding, since at intersections it always became risky
-    
-    wall_threshold = middle_start + dist_threshold
-
-    right_wall = dist_right < wall_threshold
-    left_wall = dist_left < wall_threshold
-
-    if right_wall and left_wall:
-        d_y = (dist_right - dist_left) / 2.0
-
-    elif right_wall:
-        d_y = dist_right - middle_start
-
-    elif left_wall:
-        d_y = middle_start - dist_left
-    else:
-        d_y = 0.0
-        
-        
-    #if dist_right < dist_left:
-    #    d_y = dist_right - middle_start
-    #else:
-    #    d_y = middle_start - dist_left
-        
-    #print(d_y, dist_right, dist_left)
-    #print(psi, yaw_ref)
-
-    #d_psi = psi - yaw_ref
-    # Angle normalization so it actually acts like a proper rotation (from -pi to pi) else angle error explodes!  
-    d_psi = (psi - yaw_ref + math.pi) % (2 * math.pi) - math.pi
-    # Controller formulation 
-    #w = -k_y * d_y - k_psi * d_psi
+def tick():
+    if robot.step(dt) == -1:
+        raise SystemExit
 
 
-    left_speed = 0
-    right_speed = 0
+def wrap(a):
+    return (a + math.pi) % (2 * math.pi) - math.pi
 
-    if turn:
-        if abs(d_psi) > yaw_tolerance:
-            w = -k_psi_turn * d_psi
 
-            left_speed = -0.5 * w * beam / radius
-            right_speed = 0.5 * w * beam / radius
+def heading():
+    c = compass.getValues()
+    return math.atan2(c[0], c[1])
+
+
+def drive(v, w):
+    for m, s in zip(motors, (-1, 1)):
+        m.setVelocity(max(-7.536, min(7.536, (v + s * w * AXLE / 2) / WHEEL)))
+
+
+def odometer():
+    return sum(e.getValue() for e in encoders) * WHEEL / 2
+
+
+def ray(d, h, j=None):
+    """Range in absolute direction d (0=E, 1=N, 2=W, 3=S) while facing h; min over the three rays unless j given."""
+    k = (d - h) % 4
+    return rays[k, j].getValue() if j is not None else min(rays[k, i].getValue() for i in range(3))
+
+
+def turn_to(h):
+    while abs(err := wrap(h * math.pi / 2 - heading())) > 0.015:
+        w = math.copysign(max(0.5, min(3.0, 3 * abs(err))), err)
+        drive(0, w)
+        tick()
+    drive(0, 0)
+
+
+def move(dist, h):
+    """Drive dist metres (negative = reverse) holding heading h and centring between side walls.
+    Returns False when something blocks the way."""
+    start, t0 = odometer(), robot.getTime()
+    sign = math.copysign(1, dist)
+    while (s := (odometer() - start) * sign) < abs(dist):
+        if sign > 0 and ray(h, h) < 0.065 or robot.getTime() - t0 > 4 * abs(dist) / SPEED + 4:
+            drive(0, 0)
+            move(-(odometer() - start), h) if sign > 0 else None
+            return False
+        left, right = ray((h + 1) % 4, h, 0), ray((h + 3) % 4, h, 0)
+        lat = (left - right) / 2 if left < 0.3 and right < 0.3 else 0
+        drive(sign * SPEED * min(1, 0.3 + (abs(dist) - s) * 8), sign * (2.5 * wrap(h * math.pi / 2 - heading()) + 6 * lat))
+        tick()
+    drive(0, 0)
+    return True
+
+
+def step_cell(h):
+    turn_to(h)
+    if not move(CELL, h):
+        return False
+    if 0.10 < (f := ray(h, h, 0)) < 0.20:  # a wall just ahead: re-sync along the corridor
+        move(f - 0.12, h)
+    return True
+
+
+def sees_portal():
+    camera.enable(dt)  # on only for this one frame: an enabled camera re-renders the whole scene every step
+    tick()
+    img = camera.getImage()
+    camera.disable()
+    n = sum(1 for i in range(0, len(img), 4) if img[i + 1] > 180 and img[i + 2] < 110 and img[i + 1] - img[i] > 60)
+    return n >= BEACON_PIXELS and ray(h, h, 0) < 0.30
+
+
+DX = [(1, 0), (0, 1), (-1, 0), (0, -1)]
+for _ in range(10):  # let the sensors settle
+    tick()
+pos, h = (0, 0), round(heading() / (math.pi / 2)) % 4
+visited, blocked, back = {pos}, set(), []
+while True:
+    if sees_portal():
+        while ray(h, h, 0) > 0.07:
+            drive(SPEED, 0)
+            tick()
+        drive(0, 0)
+        print(f"reached the portal after exploring {len(visited)} cells")
+        break
+    free = [d for d in (h, (h + 1) % 4, (h + 3) % 4, (h + 2) % 4)
+            if ray(d, h) > OPEN and (pos, d) not in blocked and (pos[0] + DX[d][0], pos[1] + DX[d][1]) not in visited]
+    if free:
+        d = free[0]
+        if step_cell(d):
+            pos, h = (pos[0] + DX[d][0], pos[1] + DX[d][1]), d
+            visited.add(pos)
+            back.append(d)
+            if len(visited) % 100 == 0:
+                print(f"explored {len(visited)} cells")
         else:
-            turn = False
-            right_no_forward = dist_forward
-            delay_right = True
-
-            left_speed = 0.0
-            right_speed = 0.0
-
+            blocked.add((pos, d))
+    elif back:
+        d = (back.pop() + 2) % 4
+        step_cell(d)
+        pos, h = (pos[0] + DX[d][0], pos[1] + DX[d][1]), d
     else:
-        w = -k_y * d_y - k_psi * d_psi
-
-        left_speed = v / radius - 0.5 * w * beam / radius
-        right_speed = v / radius + 0.5 * w * beam / radius
-  
-    # Send actuator commands as rotational speeds
-    #motor_left.setVelocity(left_speed)
-    # just to be sure clamp velocity xD
-    motor_left.setVelocity(min(max(left_speed, -max_vel), max_vel))
-    #motor_right.setVelocity(right_speed)
-    motor_right.setVelocity(min(max(right_speed, -max_vel), max_vel))
-    #t+=1
-    
+        print("no way to the portal")
+        break
