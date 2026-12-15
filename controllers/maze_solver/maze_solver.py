@@ -76,19 +76,19 @@ def turn(direction="right"):
     if direction == "right":
         # i know its redundant but for explicity I set it to 1
         right_speed *= -1
-        # yaw_delta *= -1
+        yaw_delta *= -1          # rechts = Uhrzeigersinn = Yaw wird kleiner
     if direction == "left":
         left_speed *= -1
     
     old_yaw = imu.getRollPitchYaw()[2]
-    target_yaw = old_yaw + yaw_delta
-    current_yaw = old_yaw
-    while(robot.step(timestep) != -1 and (current_yaw < target_yaw)):
-
+    target_yaw = math.atan2(math.sin(old_yaw + yaw_delta), math.cos(old_yaw + yaw_delta)) # braucht noch erklärung bitte
+    while(robot.step(timestep) != -1):
+        current_yaw = imu.getRollPitchYaw()[2]
+        err = math.atan2(math.sin(target_yaw - current_yaw), math.cos(target_yaw - current_yaw))
+        if abs(err) < 0.02:
+            break
         motor_left.setVelocity(left_speed)
         motor_right.setVelocity(right_speed)
-        current_yaw = imu.getRollPitchYaw()[2]
-
     # turning = False # nicht zwingend notwendig
 
 
@@ -104,12 +104,12 @@ while robot.step(timestep) != -1:
 
     if not turning:    
         # case 1 distance front < dist_ref and distance right < dist_ref (means wall ahead and wall on the right hand side => turn left by 90°)
-        if(distFront < dist_ref and dist < dist_ref):
+        if(distFront < dist_ref and dist < dist_ref + dist_threshold):
             print("left")
             # turning = True # locks loop out if a required turning was recognized once. # nicht zwingend notwendig
             turn("left")
         # case 2 distance right > dist_ref (means no wall on the right hand side => drive dist_ref and then turn right by 90°)
-        elif(distFront < dist_ref or dist > dist_ref + dist_threshold):
+        elif(dist > dist_ref + dist_threshold):
             # drive dist_ref more
             print("right")
             drive(dist_ref)
