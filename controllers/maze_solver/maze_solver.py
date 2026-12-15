@@ -87,8 +87,13 @@ def turn(direction="right"):
         err = math.atan2(math.sin(target_yaw - current_yaw), math.cos(target_yaw - current_yaw))
         if abs(err) < 0.02:
             break
-        motor_left.setVelocity(left_speed)
-        motor_right.setVelocity(right_speed)
+        # proportional abbremsen, Mindesttempo damit er nicht stehen bleibt
+        speed = max(min(3.0 * abs(err), ref_speed), 0.3)
+        motor_left.setVelocity(math.copysign(speed, left_speed))
+        motor_right.setVelocity(math.copysign(speed, right_speed))
+
+    motor_left.setVelocity(0)
+    motor_right.setVelocity(0)
     # turning = False # nicht zwingend notwendig
 
 
@@ -115,7 +120,7 @@ while robot.step(timestep) != -1:
             drive(dist_ref)
             # turning = True # nicht zwingend notwendig
             turn("right")
-            drive(dist_ref)
+            drive(dist_ref + 0.1)
     
         # Send actuator commands as rotational speeds
         motor_left.setVelocity(ref_speed)
