@@ -1,3 +1,6 @@
+import math
+from weakref import ref
+
 from controller import Robot
 
 # Create the Robot instance.
@@ -33,7 +36,6 @@ beam   = 0.026 * 2
 dist_ref = 0.1
 v = 0.05
 
-# YOUR CODE: Control tuning
 k_y   = 0.1
 k_psi = 0.1
 
@@ -41,72 +43,47 @@ const_rad90 = 1.567
 yaw_ref = -1.567
 
 dist_threshold = 0.15
-
-rotation_required = False
-# YOUR CODE: Define reference values for distance and yaw-angle
-# k_ref_y =
-# k_ref_psi =
+ref_speed = 5
+turning = False
 
 # Main loop:
 # - perform simulation steps until Webots is stopping the controller
-t = 0
-time_rot = 0
 
-turn = False
+def turn(direction="right"):
+    # Turn with default (90°-Degrees clockwise)
+    right_speed = ref_speed
+    left_speed = ref_speed
+
+    if direction == "right":
+        right_speed = 0
+    if direction == "left":
+        left_speed = 0
+
+    motor_left.setVelocity(left_speed)
+    motor_right.setVelocity(right_speed)
 
 while robot.step(timestep) != -1:
     # Read distance and IMU sensors
     psi = imu.getRollPitchYaw()[2]
     dist = distance.getValue()
-    dist2 = distance2.getValue()
+    distFront = distance2.getValue()
 
-    # print(psi, dist)
+    print("distRight: " + str(dist))
+    print("distFront: " + str(distFront))
 
-    if(dist2 < dist_ref + dist_threshold):
-        if(not turn):
-            print("dist2: " + str(dist2))
-            
-            if(dist > dist_ref + dist_threshold):
-                yaw_ref -= const_rad90
-                print("Change yaw ref right")
-
-            else:
-                yaw_ref += const_rad90
-                print("Change yaw ref left")
-
-            turn = True
-            time_rot = t
-
-    # else:
-        # rotation_required = False
-    # elif(t-time_rot > 5):
-    #     rotation_required = False
-    #     time_rot = 0
+    if not turning:    
+        # case 1 distance front < dist_ref and distance right < dist_ref (means wall ahead and wall on the right hand side => turn left by 90°)
+        if(distFront < dist_ref + dist_threshold and dist < dist_ref):
+            print("left")
+            turn("left")
+            turning = True # locks loop out if a required turning was recognized once.
+        # case 2 distance right > dist_ref (means no wall on the right hand side => drive dist_ref and then turn right by 90°)
+        elif(distFront > dist_ref and dist > dist_ref):
+            # drive dist_ref more
+            print("right")
+            turn("right")
+            turning = True
     
-    d_y = dist - dist_ref
-
-    print(psi, yaw_ref)
-
-    d_psi = psi - yaw_ref
-    # Controller formulation 
-    w = -k_y * d_y - k_psi * d_psi
-
-    left_speed = 0
-    right_speed = 0
-
-    if(abs(d_psi) > 0.4 and turn):
-        print("Turn movement: " + str(d_psi))
-        left_speed = -1/2 * w * beam / radius
-        right_speed = 1/2 * w * beam / radius
-    elif(abs(d_psi) < 0.4 and turn):
-        turn = False
-    else:
-        # model equations for the speeds
-        left_speed = v/radius - 1/2 * w * beam / radius
-        right_speed = v/radius + 1/2 * w * beam / radius
-  
-    # Send actuator commands as rotational speeds
-    motor_left.setVelocity(left_speed)
-    motor_right.setVelocity(right_speed)
-    t+=1
-    
+        # Send actuator commands as rotational speeds
+        motor_left.setVelocity(ref_speed)
+        motor_right.setVelocity(ref_speed)
