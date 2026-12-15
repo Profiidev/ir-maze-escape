@@ -1,5 +1,4 @@
 import math
-from weakref import ref
 
 from controller import Robot
 
@@ -25,6 +24,9 @@ distance.enable(timestep)
 distance2 = robot.getDevice('distance sensor(1)')
 distance2.enable(timestep)
 
+left_enc = robot.getDevice('left wheel sensor')
+left_enc.enable(timestep)
+
 # 2. IMU sensor
 imu = robot.getDevice('inertial unit')
 imu.enable(timestep)
@@ -46,43 +48,74 @@ dist_threshold = 0.15
 ref_speed = 5
 turning = False
 
+# helper function
+def drive(distance, speed=ref_speed):
+    """Fährt `distance` Meter geradeaus, blockiert bis die Strecke erreicht ist."""
+    start = left_enc.getValue()
+    target_angle = distance / radius          # benötigter Raddrehwinkel in rad
+
+    while robot.step(timestep) != -1:
+        if abs(left_enc.getValue() - start) >= target_angle:
+            break
+        motor_left.setVelocity(speed)
+        motor_right.setVelocity(speed)
+
+    motor_left.setVelocity(0)
+    motor_right.setVelocity(0)
+
 # Main loop:
 # - perform simulation steps until Webots is stopping the controller
 
 def turn(direction="right"):
+    global turning
     # Turn with default (90°-Degrees clockwise)
-    right_speed = ref_speed
+
     left_speed = ref_speed
-
+    right_speed = ref_speed
+    yaw_delta = const_rad90
     if direction == "right":
-        right_speed = 0
+        # i know its redundant but for explicity I set it to 1
+        right_speed *= -1
+        # yaw_delta *= -1
     if direction == "left":
-        left_speed = 0
+        left_speed *= -1
+    
+    old_yaw = imu.getRollPitchYaw()[2]
+    target_yaw = old_yaw + yaw_delta
+    current_yaw = old_yaw
+    while(robot.step(timestep) != -1 and (current_yaw < target_yaw)):
 
-    motor_left.setVelocity(left_speed)
-    motor_right.setVelocity(right_speed)
+        motor_left.setVelocity(left_speed)
+        motor_right.setVelocity(right_speed)
+        current_yaw = imu.getRollPitchYaw()[2]
+
+    # turning = False # nicht zwingend notwendig
+
 
 while robot.step(timestep) != -1:
     # Read distance and IMU sensors
-    psi = imu.getRollPitchYaw()[2]
     dist = distance.getValue()
     distFront = distance2.getValue()
+    yaw = imu.getRollPitchYaw()[2]
 
     print("distRight: " + str(dist))
     print("distFront: " + str(distFront))
+    print(f"yaw rate: {yaw}")
 
     if not turning:    
         # case 1 distance front < dist_ref and distance right < dist_ref (means wall ahead and wall on the right hand side => turn left by 90°)
-        if(distFront < dist_ref + dist_threshold and dist < dist_ref):
+        if(distFront < dist_ref and dist < dist_ref):
             print("left")
+            # turning = True # locks loop out if a required turning was recognized once. # nicht zwingend notwendig
             turn("left")
-            turning = True # locks loop out if a required turning was recognized once.
         # case 2 distance right > dist_ref (means no wall on the right hand side => drive dist_ref and then turn right by 90°)
-        elif(distFront > dist_ref and dist > dist_ref):
+        elif(distFront < dist_ref or dist > dist_ref + dist_threshold):
             # drive dist_ref more
             print("right")
+            drive(dist_ref)
+            # turning = True # nicht zwingend notwendig
             turn("right")
-            turning = True
+            drive(dist_ref)
     
         # Send actuator commands as rotational speeds
         motor_left.setVelocity(ref_speed)
