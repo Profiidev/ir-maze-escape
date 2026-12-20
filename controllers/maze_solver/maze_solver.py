@@ -53,13 +53,16 @@ const_rad90 = math.pi / 2
 
 
 def normalize(angle):
-    """Maps any angle to (-pi, pi] (same angle, just the range the IMU returns)."""
-    # Vllt. mit modulo oder so umbauen, das mit atan2 und so is bissl kompliziert
-    return math.atan2(math.sin(angle), math.cos(angle))
+    """Maps any angle to [-pi, pi[ (same angle, just the range the IMU returns)."""
+    # ((1.57 + 3.14) % 6.28) = 1,57
+    # 1,57 - 3.14 = -1.57
+    return ((angle + math.pi) % (2 * math.pi)) - math.pi
 
 
 def snap90(angle):
     """Rounds an angle to the nearest multiple of 90° so turning errors don't add up."""
+    # 4,91 / 1,57 = 3,12 -> round -> 3,0 
+    # 3,0 * 1,57 = 4,71 -> normalize -> -1,57
     return normalize(round(angle / const_rad90) * const_rad90)
 
 
