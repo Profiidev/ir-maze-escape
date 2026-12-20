@@ -19,7 +19,7 @@ E-puck {
   translation -0.866148 1.76691 -0.000285241
   rotation 0.04892731002152021 -0.0060192212328850124 -0.9987842045756468 -0.0032053071795861143
   name "e-puck(1)"
-  controller "maze_solver"
+  controller "maze_solver_raymarching"
   turretSlot [
     InertialUnit {
     }
