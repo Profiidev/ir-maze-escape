@@ -54,6 +54,7 @@ const_rad90 = math.pi / 2
 
 def normalize(angle):
     """Maps any angle to (-pi, pi] (same angle, just the range the IMU returns)."""
+    # Vllt. mit modulo oder so umbauen, das mit atan2 und so is bissl kompliziert
     return math.atan2(math.sin(angle), math.cos(angle))
 
 
@@ -63,7 +64,10 @@ def snap90(angle):
 
 
 def clamp(value, limit):
-    return max(min(value, limit), -limit)
+    """Limits value to the range [-limit, limit] (keeps the sign, caps the magnitude)."""
+    upper_bound = min(value, limit)
+    value_in_range = max(upper_bound, -limit)
+    return value_in_range
 
 
 def set_drive(omega):
@@ -127,7 +131,7 @@ def turn(direction="right"):
 
 # Initial heading reference: start orientation rounded to the maze grid
 robot.step(timestep)
-yaw_ref = snap90(imu.getRollPitchYaw()[2])
+yaw_ref = snap90(imu.getRollPitchYaw()[2]) # discretisize to a full multiple of 90°
 
 # Main loop:
 # - perform simulation steps until Webots is stopping the controller
@@ -136,8 +140,12 @@ while robot.step(timestep) != -1:
     dist = distance.getValue()
     distFront = distance2.getValue()
 
+    print("distRight: " + str(dist))
+    print("distFront: " + str(distFront))
+    print(f"yaw ref: {yaw_ref}")
+
     # case 1: wall ahead and wall on the right hand side => turn left by 90°
-    if distFront < dist_ref and dist < dist_ref + dist_threshold:
+    if distFront < dist_ref: # and dist < dist_ref + dist_threshold:
         print("left")
         yaw_ref = turn("left")
     # case 2: no wall on the right hand side => drive dist_ref, turn right by 90°, drive past the corner
@@ -145,7 +153,7 @@ while robot.step(timestep) != -1:
         print("right")
         drive(dist_ref)
         yaw_ref = turn("right")
-        drive(dist_ref + 0.03)
+        drive(dist_ref + 0.03) # drive to a location where the wall is again
     # case 3: follow the right wall
     else:
         e_y = clamp(dist - dist_ref, max_e_y)
