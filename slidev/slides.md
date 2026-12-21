@@ -13,6 +13,7 @@ magicMoveDuration: 700
 duration: 15min
 layout: full
 class: title-slide
+hide: true
 ---
 
 <div class="grid grid-cols-[1fr_1fr] gap-10 h-full items-center">
@@ -37,6 +38,8 @@ SPEAKER 1 · ~20 s
 Welcome. Our project is Project 1, "Escape a Maze": an e-puck in Webots has to get out of a maze by following a wall, using only distance sensors and an orientation sensor, no GPS.
 -->
 
+---
+hide: true
 ---
 
 <div class="kicker">OVERVIEW</div>
@@ -300,6 +303,8 @@ The limit of both: the right-hand rule only works because every wall of this maz
 → Hand over to Speaker 3 for Part 2.
 -->
 
+---
+layout: default
 ---
 
 <div class="kicker">PART 2 · STRONGHOLD MAZE</div>
