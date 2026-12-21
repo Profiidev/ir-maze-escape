@@ -11,14 +11,46 @@ const TYPES = {
   '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.ico': 'image/x-icon',
 }
 const clients = new Map() // response -> device id
-const states = new Map() // state key -> last message, replayed to devices that join later
+let last // last position message, replayed to devices that join later
+
+// Rebuild the state from known fields only: whatever is sent here reaches every connected browser.
+const num = (v) => {
+  if (!Number.isFinite(v))
+    throw new TypeError('number expected')
+  return v
+}
+const pick = (v, allowed) => {
+  if (!allowed.includes(v))
+    throw new TypeError('unexpected value')
+  return v
+}
+function clean({ page, clicks, clicksTotal, timer, cursor, lastUpdate }) {
+  return {
+    page: num(page),
+    clicks: num(clicks),
+    clicksTotal: num(clicksTotal),
+    timer: {
+      status: pick(timer.status, ['stopped', 'running', 'paused']),
+      startedAt: num(timer.startedAt),
+      pausedAt: num(timer.pausedAt),
+      slides: Object.fromEntries(Object.entries(timer.slides).map(([no, { start, end }]) =>
+        [num(Number(no)), { start: start && num(start), end: end && num(end) }])),
+    },
+    cursor: cursor && { x: num(cursor.x), y: num(cursor.y), style: pick(cursor.style, [undefined, 'cursor', 'laser']) },
+    lastUpdate: lastUpdate && {
+      id: String(lastUpdate.id).slice(0, 200),
+      type: pick(lastUpdate.type, ['presenter', 'viewer']),
+      time: num(lastUpdate.time),
+    },
+  }
+}
 
 function sync(req, res, id) {
   if (req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' })
     res.write(':ok\n\n')
-    for (const msg of states.values())
-      res.write(`data: ${msg}\n\n`)
+    if (last)
+      res.write(`data: ${last}\n\n`)
     clients.set(res, id)
     req.on('close', () => clients.delete(res))
     return
@@ -30,22 +62,19 @@ function sync(req, res, id) {
   req.setEncoding('utf8')
   req.on('data', (chunk) => {
     body += chunk
-    if (body.length > 1e6)
+    if (body.length > 16384)
       req.destroy()
   })
   req.on('end', () => {
-    let msg
     try {
-      msg = JSON.parse(body)
+      last = JSON.stringify(clean(JSON.parse(body)))
     }
-    catch {}
-    if (typeof msg?.key !== 'string' || typeof msg.state !== 'object' || !msg.state)
+    catch {
       return res.writeHead(400).end()
-    const line = JSON.stringify({ key: msg.key, state: msg.state })
-    states.set(msg.key, line)
+    }
     for (const [client, other] of clients) {
       if (other !== id)
-        client.write(`data: ${line}\n\n`)
+        client.write(`data: ${last}\n\n`)
     }
     res.writeHead(204).end()
   })
