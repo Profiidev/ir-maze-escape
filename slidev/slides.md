@@ -309,107 +309,38 @@ The limit of both: the right-hand rule only works because every wall of this maz
 
 # A generated stronghold maze with loops and rooms
 
-<div class="grid grid-cols-[240px_1fr] gap-6">
+<div class="grid grid-cols-[1.2fr_1fr] gap-8 items-center">
 <div>
 <img src="/stronghold.jpg" class="shot vt-stronghold" alt="stronghold.wbt in Webots">
-<div class="grid grid-cols-[84px_1fr] gap-x-3 gap-y-2.5 items-center mt-4 small">
+<div class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 items-center mt-4 small">
 <div class="num !text-xl"><CountUp :to="30" /> × <CountUp :to="30" /></div><div>cells, 0.4 m pitch, 0.1 m walls</div>
 <div class="num !text-xl">≥ <CountUp :to="150" /></div><div>steps shortest path start → portal</div>
-<div class="num !text-xl">loops</div><div>island walls: pure wall following can fail</div>
-<div class="num !text-xl">rooms</div><div>library, prison, crossing, entrance</div>
 </div>
+<p class="src">Seeded generator in src/ir/stronghold.py writes stronghold.wbt</p>
 </div>
-<div class="big-code">
-
-````md magic-move
-```py {all|6}
-def moves(c, last):
-    out = []
-    for d in DIRS:
-        n = (c[0] + d[0], c[1] + d[1], c[2])
-        if free(n) and can_pass(c, n, d):
-            out.append((3 if d == last else 1, n, d))
-    return out
-```
-```py {all|4-9|10-13}
-stack, last = [start], None
-
-while stack:
-    c = stack[-1]
-    opts = moves(c, last)
-    if not opts:  # dead end: go back
-        stack.pop()
-        last = None
-        continue
-    _, n, d = rng.choices(opts, [o[0] for o in opts])[0]
-    passages.add(frozenset((c, n)))
-    stack.append(n)
-    last = d
-```
-```py {all|1-6|8-12}
-for c in sorted(seen):
-    for dx, dy in DIRS[:2]:
-        n = (c[0] + dx, c[1] + dy, c[2])
-        if (n in seen and frozenset((c, n)) not in passages
-                and can_pass(c, n, (dx, dy)) and rng.random() < 0.03):
-            passages.add(frozenset((c, n)))
-
-for c in sorted(seen):
-    if deg(c) == 1 and c not in room_at and rng.random() < 0.3:
-        ns = closed_neighbours(c)
-        if ns:
-            passages.add(frozenset((c, rng.choice(ns))))
-```
-````
-
-<Caption class="mt-4" :step="$clicks" :notes="[
-  '<b>Possible moves.</b> Every free neighbour cell that respects the room doors.',
-  'Going straight on gets <b>weight 3</b>, turning gets 1. This makes corridors instead of zigzag.',
-  '<b>Carving.</b> Randomised depth-first search with an explicit stack.',
-  'No move left: pop the stack and continue from an earlier cell.',
-  'Otherwise pick a weighted random move, open the wall and go there.',
-  '<b>Braid.</b> The search alone gives a maze without loops. This step adds them.',
-  'Open 3 % of the remaining walls: this creates the <b>loops</b>.',
-  'Open 30 % of the corridor dead ends (<code>deg == 1</code>).',
-]" />
-
-<p class="src">Seeded generator in src/ir/stronghold.py writes stronghold.wbt · code shortened: ramps and room handling left out</p>
-
+<div class="grid gap-3 text-base">
+<div v-click class="card"><h3 class="teal">1 · Rooms first</h3>library, prison, crossing, entrance: fixed pieces with their own block layout</div>
+<div v-click class="card"><h3 class="teal">2 · Carve corridors</h3>randomised depth-first search, straight on weighted 3&nbsp;:&nbsp;1 over turning: long corridors, no zigzag</div>
+<div v-click class="card"><h3 class="amber">3 · Braid</h3>open 3&nbsp;% of the remaining walls and 30&nbsp;% of the dead ends: <b>loops</b>, where pure wall following can fail</div>
 </div>
 </div>
 
 <!--
-SPEAKER 3 · Part 2 · ~2:30
+SPEAKER 3 · Part 2 · ~2:00
 
-To test this beyond the brief we built a much harder maze. A seeded Python generator (src/ir/stronghold.py) creates a 30 by 30 cell dungeon on the same 0.4 m grid with 0.1 m walls: corridors plus rooms such as a library with bookshelves, a prison, crossings and an entrance room with stairs. The same seed always gives the same world, so every bug is reproducible.
+Part 1 ended with the limit of wall following: in a maze with loops the robot can circle one island wall forever. To test that, we wrote a generator for a harder maze.
 
-Two design rules: the shortest path from start to goal is at least 150 steps, and the maze contains loops on purpose. With loops a pure wall follower can end up circling one island forever, so the robot has to remember where it has been.
+This is the result (point at the picture): a stronghold dungeon with 30 by 30 cells, the same 0.4 m grid as in Part 1, with 0.1 m walls. A Python script, src/ir/stronghold.py, takes a seed and writes the complete Webots world. Same seed, same maze, so every bug we found could be reproduced exactly. And the shortest path from start to the goal is at least 150 cells, so the robot really has to drive.
 
-The layout is built like a real dungeon generator: rooms are placed first, then corridors are carved between them with a randomised depth-first search, then a "braid" step opens extra walls: that creates the loops and removes some dead ends. Each room type is a fixed piece with its own block layout, so a library really has narrow aisles between shelves, which later became one of our hardest test cases.
+The generator works in three steps.
 
-The generator writes everything as Webots Solids. For simulation speed, walls are merged into few large shapes and colliders, and shadows are off, to keep the simulation fast. The goal is a portal room with a green light beacon the robot has to find. The generator is covered by pytest tests, for example that every seed is deterministic and solvable and that room doors line up.
+[click] First the rooms: a library with bookshelves, a prison, crossings and an entrance room. Each is a fixed piece with its own layout. The library, with its narrow aisles, later became one of our hardest test cases.
 
-Why this matters for the course: the brief's maze is a small simply connected maze, where the right-hand rule is guaranteed to work. A maze with loops breaks that guarantee, so the robot needs a map and a plan, i.e. the planning layer on top of the pose control from Part 1.
+[click] Then the corridors between the rooms. They are carved with a randomised depth-first search: from the current cell, pick a random neighbour, open the wall, go there, and step back when there is no way left. Going straight on is three times as likely as turning, so we get long corridors instead of a zigzag.
 
-CODE (click by click)
+[click] Depth-first search alone gives a tree: exactly one path between any two cells, and a tree is still solvable by wall following. So the last step, the braid, opens 3 % of the remaining walls and gives 30 % of the dead ends a second exit. That creates the loops. And with loops, the right-hand rule from Part 1 is no longer guaranteed to work. The robot needs a map of where it has been, and a plan. 
 
-Start: moves() lists every neighbour cell the generator may carve into, as weight, cell and direction.
-
-[click] Going straight on has weight 3, a turn has weight 1. That gives long corridors.
-
-[click] The depth-first search. The stack holds the way back, the top is the current cell.
-
-[click] No move left means dead end: pop the stack and continue from an earlier cell. Resetting last means no direction is preferred.
-
-[click] Otherwise rng.choices picks one weighted move. Adding the pair to passages opens the wall between both cells.
-
-[click] Depth-first search alone gives a tree: exactly one path between two cells, no loops. Braiding changes that.
-
-[click] 3 % of the remaining walls between open cells are removed: these are the loops.
-
-[click] And 30 % of the corridor dead ends get a second exit.
-
-On the slide closed_neighbours(c) stands for a list comprehension in the real code, and ramps and room cells are left out.
+The goal is a portal room with a green light. pytest checks that every seed is deterministic and solvable. What the robot needs to build that map: next slide.
 -->
 
 ---
@@ -478,37 +409,29 @@ def sees_portal(h):
 <p class="src">controllers/maze_solver/maze_solver.py · code shortened</p>
 
 <!--
-SPEAKER 3 · Part 2 · ~2:30
+SPEAKER 3 · Part 2 · ~3:00
 
-Same e-puck, richer sensors, still no GPS and no supervisor data in the controller.
+Same e-puck, more sensors, still no GPS and no supervisor position: the robot only knows its cell relative to the start.
 
-12 distance sensors: three parallel rays on each side, 4 cm apart, range 0.8 m. A side counts as open only if all three rays see further than 0.4 m. A simple form of outlier rejection: one ray through a gap or one noisy reading cannot fake a passage.
+Four sensor groups (point at the cards at the bottom): 12 distance sensors, three per side, 4 cm apart, range 0.8 m. Wheel encoders for odometry, dead reckoning from chapter 7: on a 0.4 m grid enough to know the current cell. Odometry drifts, so at every wall ahead the robot re-syncs: it stops 12 cm before the wall, which is exactly the cell centre. The InertialUnit for the yaw and exact 90° turns, as in Part 1. And a camera, only to recognise the portal.
 
-Wheel encoders give odometry along the corridor, i.e. dead reckoning from chapter 7. The robot only needs its cell on the 0.4 m grid relative to the start.
+All of this answers one question per cell: which sides are open? That is what the map stores. Here in the sketch you see one ray per side, like in Part 1.
 
-The InertialUnit gives the yaw ψ, as the brief requires and the same as in Part 1. In Webots it drifts no more than a compass would, even over a run of more than an hour.
+[click] This is the function behind it. ray() gets a compass direction d, 0 to 3, and the robot's heading h. (d − h) % 4 turns that into the sensor side on the robot, and without j it returns the shortest of the three rays.
 
-Note what is not there: no GPS, no supervisor position. The robot only knows where it is relative to its start, counted in cells.
+[click] And because the shortest ray counts, a side is open only if all three rays see further than 0.4 m, one cell. In the sketch one ray on the right hits a post, so that side counts as closed. This is a simple form of outlier rejection: one ray slipping through a gap, or one noisy reading, cannot fake a passage. In the main loop the open sides of the current cell are added to the map.
 
-The camera is the perception layer from chapter 2: expensive, so it runs rarely. It is enabled for a single frame only when a wall is directly ahead, and it counts green beacon pixels with a colour threshold, the same idea as the colour mask in Exercise 6. An always-on camera made Webots render the scene every step and slowed everything down.
+[click] Second part: how does the robot know it has reached the goal? With the camera.
+
+[click] The camera is expensive, so it only looks when a wall is closer than 0.3 m straight ahead.
+
+[click] Then: camera on, simulate one step, take the picture, camera off. Always on, Webots had to render the scene every step, and the simulation got much slower.
+
+[click] The image is a flat byte array, 4 bytes per pixel in the order blue, green, red, alpha. We count the pixels that are clearly green: green above 150 and well above red and blue. That is a colour threshold, the same idea as the colour mask in Exercise 6. From the portal room door the robot sees about 44, so 20 is a safe threshold: portal found.
+
+So the robot has a map of open sides and knows when it is done. How it uses that map: my colleague.
 
 → Hand over to Speaker 4.
-
-CODE (click by click)
-
-Start: one ray per side, as in Part 1. With the next click each ray splits into three.
-
-[click] ray() takes an absolute direction d and the heading h. (d - h) % 4 converts that into the sensor on the robot. Without j it returns the shortest of the three rays.
-
-[click] Because the minimum counts, a side is open only if all three rays are longer than 0.4 m. In the sketch, one ray on the right hits a post, so that side is closed.
-
-[click] The portal check uses the camera.
-
-[click] First condition: a wall is closer than 0.3 m in front. Otherwise no picture is taken.
-
-[click] Switch the camera on, simulate one step, read the image, switch it off.
-
-[click] The image is a flat byte array with 4 bytes per pixel in the order blue, green, red, alpha. We count pixels that are clearly green; 20 are enough.
 -->
 
 ---
