@@ -23,7 +23,7 @@ def test_world_stable(tmp_path):
     text = out[0].read_text()
     assert text == out[1].read_text()
     assert "SolidBox" not in text and "castShadows FALSE" in text
-    assert text.count("Shape {") <= len(s.TEXTURES) + 4  # one per texture (+ end_portal, lava, beacon, bars)
+    assert text.count("Shape {") <= len(s.TEXTURES) + 5  # one per texture (+ end_portal, lava, beacon, bars, endermite skin)
 
 
 def test_rects_cover_cells_exactly():

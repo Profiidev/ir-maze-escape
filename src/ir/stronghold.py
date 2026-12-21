@@ -285,7 +285,9 @@ class World:
     def box(self, pos, size, tex, rot=None, solid=True, glow=False):
         if tex not in self.app:
             img = f'ImageTexture {{ url ["textures/{tex}.png"] filtering 0 }}'
-            if tex == "bars":
+            if tex == "beacon":
+                self.app[tex] = "PBRAppearance { baseColor 0.1 1 0.4 emissiveColor 0.1 1 0.4 roughness 1 metalness 0 }"
+            elif tex == "bars":
                 self.app[tex] = "PBRAppearance { baseColor 0.55 0.55 0.58 roughness 0.4 metalness 0.8 }"
             else:
                 self.app[tex] = f"PBRAppearance {{ baseColorMap {img} " + (f"emissiveColorMap {img} " if glow else "") + "roughness 1 metalness 0 }"
@@ -528,25 +530,39 @@ def write_world(m, path):
                 w.box((pos[0], pos[1], zl + y0 * BLOCK + body / 2), (BLOCK, BLOCK, body), "end_portal_frame_side")
                 w.box((pos[0], pos[1], zl + y0 * BLOCK + body + 0.00075), (BLOCK, BLOCK, 0.0015), "end_portal_frame_top")
                 w.box((pos[0], pos[1], zl + y0 * BLOCK + body + 0.0015 + 3 / 32 * BLOCK), (BLOCK / 2, BLOCK / 2, 3 / 16 * BLOCK), "end_portal_frame_eye")
+            elif mode == "beacon":
+                w.box(pos, size, "beacon", solid=False)
             elif mode == "lava":
                 w.box(pos, size, "lava", glow=True)
             else:
                 w.box(pos, size, w.wall_tex() if tex == "stone_bricks" else tex)
 
     start = block_xyz(next(r for r in m.rooms if r.kind == "entrance"), "start")
-    head = "".join(ln for ln in HEADER.read_text().split("WorldInfo")[0].splitlines(True) if "SolidBox" not in ln)
+    head = "".join(ln for ln in HEADER.read_text().split("WorldInfo")[0].splitlines(True) if "SolidBox" not in ln and "E-puck" not in ln)
     head = head.replace("EXTERNPROTO", 'EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/robots/gctronic/e-puck/protos/E-puck.proto"\nEXTERNPROTO', 1)
     info = f"IR Maze Escape: Minecraft stronghold, seed {m.seed}, {steps(m.path)} steps start to portal, {m.loops} loops."
     head += (
         f'WorldInfo {{\n  info [\n    "{info}"\n  ]\n  title "Stronghold Escape"\n}}\n'
-        f"Viewpoint {{\n  orientation -0.5773 0.5773 0.5773 2.0944\n  position 0 0 {W * P * 1.3:.1f}\n}}\n"
+        f"Viewpoint {{\n  orientation -0.5773 0.5773 0.5773 2.0944\n  position {start[0]} {start[1]} 1\n"
+        '  follow "e-puck"\n  followType "Tracking Shot"\n}\n'
         # no shadows: stencil shadow volumes of every wall block made rendering crawl
         "TexturedBackground {\n}\nTexturedBackgroundLight {\n  castShadows FALSE\n}\n"
         f"Floor {{\n  translation 0 0 -0.3\n  size {W * P * 2:.0f} {W * P * 2:.0f}\n}}\n"
     )
+    # sensors only: inertial unit, wheel encoders, camera (tilted up to see the portal beacon) and 4 x 3 parallel range rays
+    rays = ""
+    for k in range(4):
+        a = k * math.pi / 2
+        for j, off in enumerate((0, -0.04, 0.04)):
+            x, y = 0.03 * math.cos(a) - off * math.sin(a), 0.03 * math.sin(a) + off * math.cos(a)
+            rays += (
+                f'    DistanceSensor {{\n      name "d{k}_{j}"\n      translation {x:.4f} {y:.4f} 0.03\n'
+                f"      rotation 0 0 1 {a:.5f}\n      lookupTable [0 0 0, 0.8 0.8 0]\n    }}\n"
+            )
     robot = (
-        f"E-puck {{\n  translation {start[0]} {start[1]} 0\n  controller \"<none>\"\n  version \"2\"\n"
-        f"  turretSlot [\n{endermite_skin()}  ]\n}}\n"
+        f"E-puck {{\n  translation {start[0]} {start[1]} 0\n  controller \"maze_solver\"\n  version \"2\"\n"
+        "  camera_width 104\n  camera_height 80\n  camera_fieldOfView 1.2\n  camera_rotation 0 1 0 -0.45\n"
+        f"  turretSlot [\n{endermite_skin()}    InertialUnit {{\n    }}\n{rays}  ]\n}}\n"
     )
     Path(path).write_text(head + w.wbt() + robot)
     Path(path).with_suffix(".json").write_text(json.dumps({
