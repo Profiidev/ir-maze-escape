@@ -10,7 +10,7 @@ drawings:
   persist: false
 transition: view-transition
 magicMoveDuration: 700
-duration: 25min
+duration: 15min
 layout: full
 class: title-slide
 ---
@@ -32,7 +32,7 @@ class: title-slide
 </div>
 
 <!--
-SPEAKER 1 · Part 1 · ~20 s
+SPEAKER 1 · ~20 s
 
 Welcome. Our project is Project 1, "Escape a Maze": an e-puck in Webots has to get out of a maze by following a wall, using only distance sensors and an orientation sensor, no GPS.
 -->
@@ -41,21 +41,9 @@ Welcome. Our project is Project 1, "Escape a Maze": an e-puck in Webots has to g
 
 <div class="kicker">OVERVIEW</div>
 
-# Two parts: wall following, then a harder maze
+# Part 2: a harder maze with loops
 
-<div class="grid grid-cols-2 gap-6 mt-10 roomy">
-<div v-click class="card">
-
-<h3 class="green">Part 1 · Wall following</h3>
-
-- The task, the Webots world and the e-puck
-- Variant 1: right wall at a fixed distance
-- Variant 2: centre line, ranges only
-- Both variants compared on maze.wbt
-
-<p class="src">Slides 1–8 · about 10 min</p>
-
-</div>
+<div class="grid gap-6 mt-10 roomy">
 <div v-click class="card">
 
 <h3 class="teal">Part 2 · Stronghold maze</h3>
@@ -65,19 +53,20 @@ Welcome. Our project is Project 1, "Escape a Maze": an e-puck in Webots has to g
 - Results across seeds, challenges, learnings
 - Live demo in Webots
 
-<p class="src">Slides 9–15 · about 15 min</p>
+<p class="src">Slides 3–9 · about 15 min</p>
 
 </div>
 </div>
 
 <!--
-SPEAKER 1 · Part 1 · ~20 s
+SPEAKER 1 · ~20 s
 
-The talk has two parts. Part 1 is the required task: the setup, and two different wall-following controllers that we built and compare on the simple maze. Part 2 goes further: a generated maze with loops, where wall following alone is not enough, a mapping solver, our results across many test runs, and the live demo.
+This talk covers Part 2 of our project: a generated maze with loops, where wall following alone is not enough, a mapping solver, our results across many test runs, and the live demo.
 -->
 
 ---
 clicks: 3
+hide: true
 ---
 
 <div class="kicker">PART 1 · THE TASK</div>
@@ -131,6 +120,8 @@ Both our controllers follow the right wall, the right-hand rule.
 -->
 
 ---
+hide: true
+---
 
 <div class="kicker">PART 1 · WEBOTS WORLD</div>
 
@@ -157,6 +148,7 @@ The world maze.wbt: 5 by 5 cells, each 0.4 m wide. The walls are SolidBox nodes,
 
 ---
 clicks: 4
+hide: true
 ---
 
 <div class="kicker">PART 1 · ROBOT</div>
@@ -188,6 +180,7 @@ Actuation is the differential drive from chapter 4: the controller computes only
 
 ---
 clicks: 3
+hide: true
 ---
 
 <div class="kicker">PART 1 · ANGLE NORMALISATION</div>
@@ -236,6 +229,8 @@ We ended up with four variants in the repo:
 -->
 
 ---
+hide: true
+---
 
 <div class="kicker">PART 1 · CHALLENGES</div>
 
@@ -269,6 +264,8 @@ Long corridors: far walls were out of sensor range, so the lookup table was exte
 Still open (bottom card, point at slide 3 (b)): at an outside edge Variant 2 measures the half corridor with the front range. If nothing is ahead within 2 m, the reading stays at 2.0 m and never drops, so the robot drives past the right opening. And right_no_forward keeps that 2.0 m until the front is blocked or the robot turns, so at the next right opening the condition is met at once and it turns too early. Fix we would try: reset the value when the right wall comes back, and fall back to the wheel encoders when the front is out of range.
 -->
 
+---
+hide: true
 ---
 
 <div class="kicker">PART 1 · COMPARISON ON MAZE.WBT</div>
@@ -326,7 +323,7 @@ The limit of both: the right-hand rule only works because every wall of this maz
 </div>
 
 <!--
-SPEAKER 3 · Part 2 · ~2:00
+SPEAKER 1 · Part 2 · ~2:00
 
 Part 1 ended with the limit of wall following: in a maze with loops the robot can circle one island wall forever. To test that, we wrote a generator for a harder maze.
 
@@ -409,7 +406,7 @@ def sees_portal(h):
 <p class="src">controllers/maze_solver/maze_solver.py · code shortened</p>
 
 <!--
-SPEAKER 3 · Part 2 · ~3:00
+SPEAKER 1 · Part 2 · ~3:00
 
 Same e-puck, more sensors, still no GPS and no supervisor position: the robot only knows its cell relative to the start.
 
@@ -431,7 +428,7 @@ All of this answers one question per cell: which sides are open? That is what th
 
 So the robot has a map of open sides and knows when it is done. How it uses that map: my colleague.
 
-→ Hand over to Speaker 4.
+→ Hand over to Speaker 2.
 -->
 
 ---
@@ -544,7 +541,7 @@ def advance(h, ref, stop_ahead):
 </div>
 
 <!--
-SPEAKER 4 · Part 2 · ~3:15 (14 clicks)
+SPEAKER 2 · Part 2 · ~3:15 (14 clicks)
 
 So how does the robot find the portal? Like in the layer model from the lecture, we split it into planning and driving. The robot plans only in the middle of a cell, so every few seconds. The driving runs every 32 milliseconds. Down here is our main loop. It runs once per cell, and every block is one of the boxes above.
 
@@ -601,7 +598,7 @@ So how does the robot find the portal? Like in the layer model from the lecture,
 </div>
 
 <!--
-SPEAKER 4 · Part 2 · ~1:45 (3 clicks)
+SPEAKER 2 · Part 2 · ~1:45 (3 clicks)
 
 We ran Webots without graphics in fast mode, with many seeds at once. A seed is one random maze. A supervisor program only measured: where the robot thinks it is, where it really is, if it got stuck, and how far the portal is. It never helped the robot. Like in the exercises, where we compared the real Webots position with our own calculation.
 
@@ -609,11 +606,11 @@ We ran Webots without graphics in fast mode, with many seeds at once. A seed is 
 
 [click] From Part 1: both wall followers get out of the simple maze without touching a wall.
 
-[click] In our first test round only 4 of 7 seeds reached the portal. After the fixes Speaker 5 shows next, every seed we tested again reached it, and the robot always knew its real position.
+[click] In our first test round only 4 of 7 seeds reached the portal. After the fixes Speaker 3 shows next, every seed we tested again reached it, and the robot always knew its real position.
 
 [click] And planning the way back paid off: in seed 1 the robot was 19 percent faster than with our first solver.
 
-→ Hand over to Speaker 5.
+→ Hand over to Speaker 3.
 -->
 
 ---
@@ -688,7 +685,7 @@ radius = 0.02  # m, measured in Webots: 0.02006
 </div>
 
 <!--
-SPEAKER 5 · Part 2 · ~1:30
+SPEAKER 3 · Part 2 · ~1:30
 
 Problem in red, fix in green; these four only showed up in the stronghold.
 
@@ -749,7 +746,7 @@ CODE (click by click)
 </div>
 
 <!--
-SPEAKER 5 · Part 2 · ~1:30
+SPEAKER 3 · Part 2 · ~1:30
 
 Learnings: to turn, we only change the target angle ψ_ref by 90°, and the controller rotates the robot until the angle error is gone. The steering gains can be calculated with pole placement from the lecture instead of guessed: for Variant 1 we wanted ζ = 1, the fastest return to the line without zigzag, and that gives k_y = 40 and k_ψ = 4. Test on many seeds, single runs hide bugs. And measure model parameters instead of trusting them, as in the exercises, where the measured turning rate of the e-puck also differed from the model.
 
@@ -772,9 +769,9 @@ And a real e-puck would add noisy IR sensors and wheel slip.
 <p v-click class="text-3xl font-bold !mt-8">Questions?</p>
 
 <!--
-SPEAKER 5 · Part 2 · ~1:30 + questions
+SPEAKER 3 · Part 2 · ~1:30 + questions
 
 Now the simulation. First maze.wbt: watch the inside edge at the first corner, the outside edge where the robot drives into the opening before turning, and the dead end. Then the stronghold, sped up: depth-first exploration, and at a dead end the shortest known way back to the nearest unexplored opening, until the camera sees the portal.
 
-Thank you, we are happy to take questions. (Questions on Variant 1 or 2 → Speaker 1 or 2; on the stronghold, solver or tests → Speaker 3 to 5.)
+Thank you, we are happy to take questions. (Stronghold and sensors → Speaker 1; solver and results → Speaker 2; challenges and learnings → Speaker 3.)
 -->
