@@ -724,8 +724,8 @@ CODE (click by click)
 
 <v-clicks>
 
-- Turning = changing ψ_ref; one control law does the rest
-- Pole placement gives the gains directly: ζ = 1 at k_y = 40, k_ψ = 4
+- To turn, we only change the target angle; the controller steers there
+- Steering gains can be calculated, not guessed: back to the line without zigzag
 - Test across many seeds: single runs hide bugs
 - Measure model parameters instead of trusting them
 
@@ -751,7 +751,7 @@ CODE (click by click)
 <!--
 SPEAKER 5 · Part 2 · ~1:30
 
-Learnings: turning is just a change of ψ_ref, one control law does the rest. Pole placement from the lecture gives usable gains directly. Test on many seeds, single runs hide bugs. And measure model parameters instead of trusting them, as in the exercises, where the measured turning rate of the e-puck also differed from the model.
+Learnings: to turn, we only change the target angle ψ_ref by 90°, and the controller rotates the robot until the angle error is gone. The steering gains can be calculated with pole placement from the lecture instead of guessed: for Variant 1 we wanted ζ = 1, the fastest return to the line without zigzag, and that gives k_y = 40 and k_ψ = 4. Test on many seeds, single runs hide bugs. And measure model parameters instead of trusting them, as in the exercises, where the measured turning rate of the e-puck also differed from the model.
 
 Open ends: several seeds are not yet re-tested after the radius fix. Faster driving: arcs instead of stop-and-turn on known routes, roughly 5–6 %, and reversing instead of 180° turns, about 4 %.
 
