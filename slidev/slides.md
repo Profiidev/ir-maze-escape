@@ -463,30 +463,35 @@ while True:
 ```
 ```py
 def frontier(c):
-    """Unexplored openings of cell c, straight ahead first, then left, right."""
-    return [d for d in (h, (h + 1) % 4, (h + 3) % 4, (h + 2) % 4)
-            if d in open_sides.get(c, ())
-            and (c, d) not in blocked
-            and step(c, d) not in visited]
+    """Unused openings of cell c: straight first, then left, right, back."""
+    straight, left, right, back = h, (h + 1) % 4, (h + 3) % 4, (h + 2) % 4
+    result = []
+    for d in (straight, left, right, back):
+        is_open = d in open_sides.get(c, ())
+        is_blocked = (c, d) in blocked
+        is_new = step(c, d) not in visited
+        if is_open and not is_blocked and is_new:
+            result.append(d)
+    return result
 ```
-```py {all|3-6,13-17|7-12}
+```py {all|2-5,12-17|6-11}
 def route(c):
-    """Shortest known path from c to the nearest unexplored opening."""
-    prev = {c: None}
-    todo = deque([c])
-    while todo:
-        a = todo.popleft()
-        if a != c and frontier(a):
+    came_from = {c: None}
+    queue = deque([c])
+    while queue:
+        cell = queue.popleft()
+        if cell != c and frontier(cell):
             path = []
-            while prev[a]:
-                a, d = prev[a]
+            while cell != c:
+                cell, d = came_from[cell]
                 path.append(d)
-            return path[::-1]
-        for d in open_sides.get(a, ()):
-            b = step(a, d)
-            if b in visited and b not in prev and (a, d) not in blocked:
-                prev[b] = (a, d)
-                todo.append(b)
+            return list(reversed(path))
+        for d in open_sides.get(cell, ()):
+            nxt = step(cell, d)
+            usable = (cell, d) not in blocked
+            if nxt in visited and nxt not in came_from and usable:
+                came_from[nxt] = (cell, d)
+                queue.append(nxt)
 ```
 ```py {all|3-5|6-11|12}
 def steer(h):
@@ -525,8 +530,8 @@ def advance(h, ref, stop_ahead):
   'An unexplored opening here? Take the first one.',
   '<b>Depth first:</b> straight, left, right, back. Only open, not blocked, not visited.',
   '<b>Way back:</b> breadth-first search over the known map.',
-  'The queue checks cells in order of distance. <code>prev</code> remembers how we got there.',
-  'First cell with a frontier = nearest one. Follow <code>prev</code> back and reverse: that is the plan.',
+  'The queue checks cells in order of distance. <code>came_from</code> remembers how we got there.',
+  'First cell with a frontier = nearest one. Follow <code>came_from</code> back and reverse: that is the plan.',
   '<b>Steering:</b> the law from Part 1. v = 0.14 m/s, k_y = 6, k_ψ = 2.5.',
   'Both walls: hold the centre. <code>middle</code> recalibrates here.',
   'One wall: keep <code>middle</code> to it. No wall: heading only.',
@@ -539,53 +544,39 @@ def advance(h, ref, stop_ahead):
 </div>
 
 <!--
-SPEAKER 4 · Part 2 · ~2:30
+SPEAKER 4 · Part 2 · ~3:15 (14 clicks)
 
-The solver follows the layer model from the architecture chapter.
+So how does the robot find the portal? Like in the layer model from the lecture, we split it into planning and driving. The robot plans only in the middle of a cell, so every few seconds. The driving runs every 32 milliseconds. Down here is our main loop. It runs once per cell, and every block is one of the boxes above.
 
-Planning layer: a grid map. In every cell the robot senses which sides are open and stores them. If a wall is ahead, it checks the camera for the portal. Then it explores: if the cell has an opening into an unvisited cell it takes it, straight first, a depth-first search. If not, a breadth-first search over the known map finds the shortest way to the nearest cell with an unexplored opening. Because of the loops this way back is often much shorter than retracing its own trail.
+[click] First the robot looks around. Each side has three distance sensors. If all three see more than 40 centimetres, that side is open. We save the open sides of every cell, and that is our whole map.
 
-Pose control layer: the lateral tracking law from Variant 2, just faster (0.14 m/s, k_y = 6, k_ψ = 2.5). Straight runs are driven without stopping; it only brakes where it has to turn.
+[click] If there is a wall in front, we take one camera picture. If it has enough green pixels from the portal, we are done.
 
-Actuator layer: Webots velocity control.
+[click] If this cell has an opening we have not used yet, we take it.
 
-Localization is chapter 7 in practice: dead reckoning along the corridor drifts, so whenever a wall is ahead or behind, it re-synchronises its position to that wall, an absolute measurement correcting the integrated one. A move that fails three times is removed from the map, so the robot cannot get stuck retrying the same blocked gap.
+[click] We go through the four directions: straight, left, right, back. A direction counts if it is open, not blocked, and leads to a cell we have not visited. (Only if asked about the modulo: directions are numbers, 0 east, 1 north, 2 west, 3 south. Plus 1 is a left turn, plus 3 is a right turn, plus 2 is turning around. Modulo 4 keeps the number between 0 and 3, so north plus a right turn is 1 + 3 = 4, and 4 modulo 4 is 0, east.) So the robot always goes as deep as it can, and it prefers going straight. That means fewer turns.
 
-Why this design: the lecture's layer model says planning can run slowly and pose control fast. Our planner only decides once per cell, every few seconds, while the tracking law runs every 32 ms step. Keeping them separate let us reuse the controller from Part 1 unchanged and test the planner on its own.
+[click] In a dead end we need a way back. For that we use a breadth-first search, only on cells the robot already knows. (Only if asked: route() starts at the current cell c. It only walks into cells that are visited, not visited twice in this search, and not blocked. If no known cell has an unused opening, it returns nothing and the robot stops with "no way to the portal".)
 
-CODE (click by click)
+[click] The search uses a queue, so cells close to the robot come first. In came_from we remember from which cell and in which direction we reached each cell. (Only if asked: deque is Python's queue. append puts a cell at the end, popleft takes the oldest one from the front. So first all neighbours at distance 1 come out, then all at distance 2, and so on. came_from also marks a cell as seen, so no cell goes into the queue twice.)
 
-Start: the main loop. Each block is one box of the chain above. It runs once per cell.
+[click] The first cell with an unused opening is the closest one. We follow came_from back to where we are, turn the list around, and that is our plan. (Only if asked: walking back through came_from gives the directions from the goal to the robot, so in the wrong order. reversed puts them in driving order. Every step is one cell, so the first cell we find is the closest one: breadth-first search gives the shortest path when every step costs the same.) Because the stronghold has loops, this is often much shorter than driving back the way we came.
 
-[click] Sense: store the open sides of the current cell in the map.
+[click] Now the driving. It is the control law from Part 1 with new numbers: 0.14 metres per second, k_y 6, k_psi 2.5.
 
-[click] Portal: if the camera sees the beacon, we are done.
+[click] With a wall on both sides the robot stays in the middle and measures the corridor width again. We call half of it middle.
 
-[click] Explore: frontier() returns unexplored openings; take the first one. If there is none, route() plans the way back.
+[click] With one wall it keeps the distance middle to it. With no wall it only keeps its direction.
 
-[click] frontier(): the order in the tuple is straight, left, right, back. An opening counts if it was sensed open, is not blocked and leads to an unvisited cell.
+[click] Omega, the turning speed, is minus k_y times the side error minus k_psi times the angle error. Too far left means a positive side error, so omega is negative and the robot turns right, back to the middle. wrap makes it turn the short way. The poles are minus 0.4 and minus 2.1, both negative, so it is stable and does not overshoot.
 
-[click] Backtrack: route() is a breadth-first search over visited cells only.
+[click] This drives one cell, measured with the wheel encoders. That gets less exact over time, so whenever there is a wall right in front or behind, the robot corrects its position with that wall.
 
-[click] deque and popleft give first in, first out, so cells are checked in order of distance. prev stores where we came from and with which direction.
+[click] If the gap is too narrow or blocked, it drives back. If a move fails three times, we delete it from the map.
 
-[click] The first cell with a frontier is the nearest one. Follow prev back to the start and reverse the list: that is the plan.
+[click] And it only brakes when it has to stop in the next cell. On straight parts it keeps full speed. Does this work? We tested it on many mazes.
 
-[click] Drive: steer() is the lateral tracking law. (In the real file middle is a global.)
-
-[click] Both walls visible: hold the centre, and slowly recalibrate the half width middle.
-
-[click] Only one wall: keep the distance middle to it. No wall: heading only.
-
-[click] The control law from Part 1: lateral error plus wrapped heading error.
-
-[click] advance() drives one cell, measured with the wheel encoders.
-
-[click] Too narrow or blocked: back out and report it. After three failures the move is removed from the map; a narrow gap is removed at once.
-
-[click] Brake only if the robot has to stop at the next cell, otherwise keep 0.14 m/s.
-
-On the slide back_out(ref) stands for a short reverse loop. Left out: the timeout in advance(), the wall re-sync and the bookkeeping after each move.
+(Just for you, do not say this: the code on the slide is shortened. back_out() is really a short loop that drives backwards, middle is a global variable, the timeout is left out. frontier() and route() are written shorter in the real code (list comprehension, prev, todo, path[::-1]), same logic. Real code: feat/solver-hardening, controllers/maze_solver/maze_solver.py.)
 -->
 
 ---
@@ -610,15 +601,17 @@ On the slide back_out(ref) stands for a short reverse loop. Left out: the timeou
 </div>
 
 <!--
-SPEAKER 4 · Part 2 · ~2:30
+SPEAKER 4 · Part 2 · ~1:45 (3 clicks)
 
-How we tested: Webots headless in fast mode, many seeds in parallel. A supervisor harness only measured: it compared the robot's estimated cell with the true one, detected stalls and the distance to the goal. It never helped the robot. Same idea as in the exercises, where we compared the Webots supervisor pose with our own Euler integration.
+We ran Webots without graphics in fast mode, with many seeds at once. A seed is one random maze. A supervisor program only measured: where the robot thinks it is, where it really is, if it got stuck, and how far the portal is. It never helped the robot. Like in the exercises, where we compared the real Webots position with our own calculation.
 
-In the first round only 4 of 7 seeds reached the portal. After the fixes on the next slide, every seed we re-tested reached it: seeds 1, 3, 6 and 12, between about 20 and 70 minutes of simulated time, with no drift between estimated and true cell. On seed 1 the frontier backtracking cut the time by 19 % compared with our first solver.
+(Point at the chart.) These are the four seeds we ran again after our last fix, between 20 and 70 minutes of simulated time. The difference comes from the maze: how much the robot explores before it finds the portal room. (Point at seed 6.) In seed 6 it finds it early, (point at seed 1) in seed 1 very late.
 
-(Point at the chart.) The spread in time comes from the layout of each seed: how much of the map the depth-first exploration covers before it reaches the portal room. On seed 1 an earlier version explored 672 cells before finding the portal.
+[click] From Part 1: both wall followers get out of the simple maze without touching a wall.
 
-Both wall followers from Part 1 escape the simple maze without a single contact.
+[click] In our first test round only 4 of 7 seeds reached the portal. After the fixes Speaker 5 shows next, every seed we tested again reached it, and the robot always knew its real position.
+
+[click] And planning the way back paid off: in seed 1 the robot was 19 percent faster than with our first solver.
 
 → Hand over to Speaker 5.
 -->
