@@ -1,0 +1,23 @@
+shamefullyHoist: true
+
+# `playwright-chromium` is needed for `slidev export` (PDF/PNG/PPTX) and has a
+# postinstall script that downloads the browser. pnpm v11 errors on unapproved
+# build scripts by default (`strictDepBuilds: true`), so allowlist it up-front.
+allowBuilds:
+  playwright-chromium: true
+
+minimumReleaseAgeExclude:
+  - '@slidev/addon-drawing@53.5.2'
+  - '@slidev/addon-katex@53.5.2'
+  - '@slidev/addon-mermaid@53.5.2'
+  - '@slidev/addon-monaco@53.5.2'
+  - '@slidev/addon-plantuml@53.5.2'
+  - '@slidev/addon-pwa@53.5.2'
+  - '@slidev/addon-recording@53.5.2'
+  - '@slidev/addon-twoslash@53.5.2'
+  - '@slidev/addon-vueuse-motion@53.5.2'
+  - '@slidev/cli@53.5.2'
+  - '@slidev/client@53.5.2'
+  - '@slidev/export@53.5.2'
+  - '@slidev/parser@53.5.2'
+  - '@slidev/types@53.5.2'
