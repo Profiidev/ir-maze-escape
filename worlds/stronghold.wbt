@@ -4922,7 +4922,7 @@ E-puck {
         }
       ]
     }
-    Compass {
+    InertialUnit {
     }
     DistanceSensor {
       name "d0_0"

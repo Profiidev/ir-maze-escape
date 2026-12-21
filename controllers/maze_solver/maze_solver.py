@@ -1,4 +1,4 @@
-"""Escape the maze from sensors only: range rays, wheel encoders, compass and camera.
+"""Escape the maze from sensors only: range rays, wheel encoders, inertial unit and camera.
 
 Drive control from the maze_solver wall follower: heading reference with angle wrap, centre-line holding
 between both walls or at the calibrated distance to the one wall present, w = -k_y * d_y - k_psi * d_psi.
@@ -40,12 +40,12 @@ yaw_tolerance = 0.015
 
 robot = Robot()
 timestep = int(robot.getBasicTimeStep())
-compass = robot.getDevice("compass")
+imu = robot.getDevice("inertial unit")
 camera = robot.getDevice("camera")
 encoders = [robot.getDevice(n) for n in ("left wheel sensor", "right wheel sensor")]
 motor_left, motor_right = (robot.getDevice(n) for n in ("left wheel motor", "right wheel motor"))
 rays = {(k, j): robot.getDevice(f"d{k}_{j}") for k in range(4) for j in range(3)}
-for dev in [compass, *encoders, *rays.values()]:
+for dev in [imu, *encoders, *rays.values()]:
     dev.enable(timestep)
 for m in (motor_left, motor_right):
     m.setPosition(float("inf"))
@@ -64,8 +64,7 @@ def wrap(a):
 
 
 def heading():
-    c = compass.getValues()
-    return math.atan2(c[0], c[1])
+    return imu.getRollPitchYaw()[2]
 
 
 def drive(speed, w):

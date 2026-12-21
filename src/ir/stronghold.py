@@ -549,7 +549,7 @@ def write_world(m, path):
         "TexturedBackground {\n}\nTexturedBackgroundLight {\n  castShadows FALSE\n}\n"
         f"Floor {{\n  translation 0 0 -0.3\n  size {W * P * 2:.0f} {W * P * 2:.0f}\n}}\n"
     )
-    # sensors only: compass, wheel encoders, camera (tilted up to see the portal beacon) and 4 x 3 parallel range rays
+    # sensors only: inertial unit, wheel encoders, camera (tilted up to see the portal beacon) and 4 x 3 parallel range rays
     rays = ""
     for k in range(4):
         a = k * math.pi / 2
@@ -562,7 +562,7 @@ def write_world(m, path):
     robot = (
         f"E-puck {{\n  translation {start[0]} {start[1]} 0\n  controller \"maze_solver\"\n  version \"2\"\n"
         "  camera_width 104\n  camera_height 80\n  camera_fieldOfView 1.2\n  camera_rotation 0 1 0 -0.45\n"
-        f"  turretSlot [\n{endermite_skin()}    Compass {{\n    }}\n{rays}  ]\n}}\n"
+        f"  turretSlot [\n{endermite_skin()}    InertialUnit {{\n    }}\n{rays}  ]\n}}\n"
     )
     Path(path).write_text(head + w.wbt() + robot)
     Path(path).with_suffix(".json").write_text(json.dumps({
