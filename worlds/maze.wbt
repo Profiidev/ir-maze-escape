@@ -4,7 +4,6 @@ EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/project
 EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/backgrounds/protos/TexturedBackgroundLight.proto"
 EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/floors/protos/Floor.proto"
 EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/solids/protos/SolidBox.proto"
-EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/robots/gctronic/e-puck/protos/E-puck.proto"
 
 WorldInfo {
   info [
@@ -13,42 +12,8 @@ WorldInfo {
   title "Maze Escape"
 }
 Viewpoint {
-  orientation -0.4110573247775381 0.16032024878268736 0.8974014116196779 2.2919346804889855
-  position 1.0396287479297837 -1.1109447554120984 2.5660875329314434
-}
-E-puck {
-  translation -0.503268 0.86801 -0.000151059
-  rotation -0.04887129942123644 0.006012349928798107 0.9987869881717589 0.00321123
-  controller "wall_follower"
-  turretSlot [
-    InertialUnit {
-    }
-    DistanceSensor {
-      name "distance sensor(1)"
-      lookupTable [
-        0 0 0
-        0.1 0.1 0.01
-        2 2 0.01
-      ]
-    }
-    DistanceSensor {
-      rotation 0 0 1 1.57
-      name "distance sensor(2)"
-      lookupTable [
-        0 0 0
-        0.1 0.1 0.01
-        2 2 0.01
-      ]
-    }
-    DistanceSensor {
-      rotation 0 0 1 -1.57
-      lookupTable [
-        0 0 0
-        0.1 0.1 0.01
-        2 2 0.01
-      ]
-    }
-  ]
+  orientation -0.5773 0.5773 0.5773 2.0944
+  position 0 0 4.2
 }
 TexturedBackground {
 }
